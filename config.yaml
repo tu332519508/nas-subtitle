@@ -1,0 +1,43 @@
+# ============================================
+# NAS Subtitle / NAS 中文字幕 —— Mac 端配置模板
+# ============================================
+# 绝大多数选项在应用「设置」面板里就能改，这里只是底层配置文件
+# （设置面板的改动会自动写回本文件）。改完需要重启应用才生效。
+#
+# ⚠️ 这是开源模板：请勿把填好的真实 NAS 地址 / 访问令牌提交到 Git。
+#    本地私有配置可另存为 config.local.yaml（仓库已忽略该文件）。
+
+# NAS 端服务地址（Docker 容器）
+hub:
+  url: "http://192.168.1.10:8899"   # ← 改成你的 NAS 局域网地址
+  poll_interval: 4                  # 空闲时向 NAS 领取任务的间隔（秒）
+
+# 局域网 Web 访问：开启后手机/平板用浏览器就能控制任务和调参。
+# 开启后首次运行会自动生成随机访问令牌，不需要手写。
+server:
+  lan_access: false
+  token: ""                         # 留空即可，由应用自动生成并管理
+
+# 转录（Apple Silicon 本地运行，模型放在 models/ 目录）
+transcribe:
+  model: "models/whisper-large-v3-turbo"   # 多语种自动识别
+  language: null               # null=自动检测；识别不准时可写死 en / ja / ko / ru
+  initial_prompt: ""           # 可选：专有名词提示，提升识别率
+
+# 翻译（MLX 本地模型）
+translate:
+  model: models/qwen2.5-7b-instruct-4bit
+  batch_size: 20
+  context_size: 20
+  max_tokens: 2048
+  temperature: 0.2
+  target_language: 简体中文
+  keep_loaded: true
+
+# 字幕输出
+subtitle:
+  suffix: ".zh.srt"            # movie.mp4 -> movie.zh.srt
+
+# 临时目录，留空则自动使用项目下的 .cache
+workdir:
+  temp: ""

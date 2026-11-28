@@ -1,0 +1,23 @@
+# Mac 端（桌面应用）依赖
+#
+# 推荐 Python 3.11+（3.12 / 3.13 均可，需要 Apple Silicon）
+#   pip install -r requirements.txt
+#
+# 关于 torch：mlx-whisper 的元数据声明了 torch，但推理全程走 MLX，
+# torch 只用于模型格式转换。想省 600MB 可以这样装：
+#   pip install mlx mlx-lm flask pywebview requests PyYAML imageio-ffmpeg \
+#               numba more-itertools tiktoken scipy
+#   pip install --no-deps mlx-whisper
+# 本项目的 build-app.sh 走的就是这条精简路线。
+
+mlx-whisper>=0.4.0
+mlx-lm>=0.28.0
+flask>=3.0.0
+pywebview>=5.0
+requests>=2.31.0
+PyYAML>=6.0
+imageio-ffmpeg>=0.5.1
+qrcode>=7.4              # 手机扫码访问（只用 SVG 输出，不需要 Pillow）
+
+# 可选：仅在用 filewatch 模式监控本地挂载目录时需要
+# watchdog>=4.0.0

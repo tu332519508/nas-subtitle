@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="字幕">
+<meta name="theme-color" content="#185FA5">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>NAS 中文字幕</title>
+<style>
+:root{
+  --bg:#F5F6F8; --card:#FFFFFF; --border:#E5E7EB; --text:#2C2C2A;
+  --muted:#888; --blue:#185FA5; --blue-soft:#E6F1FB;
+  --green:#1D9E75; --amber:#BA7517; --red:#A32D2D; --purple:#7F77DD;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);font-size:13px;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+header{flex:none;background:var(--card);border-bottom:1px solid var(--border);padding:14px 22px;display:flex;align-items:center;gap:12px}
+h1{font-size:15px;font-weight:500;margin:0}
+.badge{font-size:11px;color:var(--muted);background:var(--bg);padding:3px 8px;border-radius:10px}
+
+/* 统计（可点击过滤） */
+.stats{flex:none;display:flex;gap:8px;padding:12px 22px 10px;flex-wrap:wrap}
+.stat{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:8px 14px;min-width:74px;cursor:pointer;transition:.12s;user-select:none;
+}
+.stat:hover{border-color:#C9D6E4}
+.stat.active{border-color:var(--blue);background:var(--blue-soft);box-shadow:0 0 0 1px var(--blue) inset}
+.stat .n{font-size:19px;font-weight:500;line-height:1.2}
+.stat .l{font-size:11px;color:var(--muted);margin-top:1px}
+.stat.active .l{color:var(--blue)}
+
+.toolbar{flex:none;padding:0 22px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font-family:inherit;font-size:12px;padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.primary:disabled{opacity:.45;cursor:not-allowed}
+input[type=text]{font-family:inherit;font-size:12px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;outline:none;width:220px}
+input[type=text]:focus{border-color:var(--blue)}
+
+/* 列表：唯一滚动区 */
+.list{
+  flex:1 1 auto;min-height:110px;overflow-y:auto;overflow-x:hidden;
+  margin:0 22px 10px;background:var(--card);
+  border:1px solid var(--border);border-radius:12px;
+}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{
+  position:sticky;top:0;z-index:2;
+  text-align:left;font-size:11px;color:var(--muted);font-weight:500;
+  padding:9px 14px;background:#FAFAFA;border-bottom:1px solid var(--border);
+}
+th.sortable{cursor:pointer;user-select:none;white-space:nowrap}
+th.sortable:hover{color:var(--blue)}
+th.sortable.active{color:var(--blue)}
+th .arrow{display:inline-block;margin-left:3px;font-size:9px;opacity:.35}
+th.sortable.active .arrow{opacity:1}
+td.tm{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* 语种选择：平时像文字，带一个小三角提示可点 */
+.langsel{
+  appearance:none;-webkit-appearance:none;
+  border:1px solid #E6EAEE;border-style:solid;background-color:#fff;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='7' height='5'><path d='M0 0h7L3.5 5z' fill='%2392A0AD'/></svg>");
+  background-repeat:no-repeat;background-position:right 3px center;
+  color:var(--text);font-size:11px;padding:2px 12px 2px 4px;border-radius:5px;
+  cursor:pointer;max-width:66px;font-family:inherit;line-height:1.5;
+}
+.langsel:hover{border-color:var(--blue);background-color:#F7FAFD}
+.langsel.lang-auto{color:var(--muted)}
+.langsel.lang-dir{color:var(--blue)}
+td.mdl{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fullname{font-size:12px;line-height:1.7;word-break:break-all;background:var(--bg);
+  padding:10px 12px;border-radius:8px;user-select:text;-webkit-user-select:text}
+
+/* 播放器 */
+.player-box{width:min(920px,94vw);max-height:93vh;padding:12px}
+.player-head{justify-content:space-between;margin-bottom:10px;gap:12px}
+.ptitle{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.ptitle strong{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptitle .muted{font-size:11px}
+#playerVideo{width:100%;max-height:calc(93vh - 96px);background:#000;border-radius:8px;display:block}
+td.actions button.mini{padding:4px 9px;font-size:11px;margin-right:3px}
+td.actions button.mini.danger{color:var(--red)}
+td{font-size:12px;padding:8px 11px;border-bottom:1px solid #F2F2F2;vertical-align:middle;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#FAFBFD}
+.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 状态 + 进度 */
+.st{font-size:11px;padding:2px 8px;border-radius:10px;white-space:nowrap;display:inline-block}
+.st.done{color:var(--green);background:#E1F5EE}
+.st.pending{color:var(--blue);background:var(--blue-soft)}
+.st.processing{color:var(--purple);background:#EEEDFE}
+.st.extracting{color:var(--amber);background:#FAEEDA}
+.st.failed{color:var(--red);background:#FCEBEB}
+.st.none{color:var(--muted);background:var(--bg)}
+.stcell{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.prow{align-self:stretch;display:flex;align-items:center;gap:6px;width:100%}
+.pbar{flex:1;height:3px;background:#EDF0F3;border-radius:2px;overflow:hidden;min-width:40px}
+.pbar i{display:block;height:100%;background:var(--blue);border-radius:2px;transition:width .3s}
+.pct{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+
+.actions button{padding:4px 9px;font-size:11px;margin-right:4px}
+.muted{color:var(--muted)}
+
+/* 面板 */
+.panel{flex:none;margin:0 22px 10px;background:var(--card);border:1px solid var(--border);border-radius:12px}
+.panel.collapsible .pb{display:none}
+.panel.collapsible.open .pb{
+  display:block;
+  /* 展开后内容可能超过一屏，限定高度并让面板自己滚，
+     否则会被 body 的 overflow:hidden 裁掉且滑不动 */
+  max-height:min(56vh,560px);
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+}
+.ph{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;user-select:none}
+.ph-title{font-size:13px;font-weight:500}
+.caret{color:var(--muted);font-size:10px;transition:transform .15s;margin-left:auto}
+.collapsible.open .caret{transform:rotate(90deg)}
+/* 手机全屏设置页右上角的关闭按钮，桌面隐藏 */
+.close-x{display:none;margin-left:10px;font-size:17px;line-height:1;color:var(--muted);padding:0 2px}
+.pb{padding:0 14px 12px}
+.logpanel{flex:none;margin-bottom:12px;padding:10px 14px}
+.logpanel .ph{padding:0 0 8px;cursor:default}
+#logs{font-family:ui-monospace,Menlo,monospace;font-size:11px;line-height:1.65;height:96px;overflow:auto;color:#555}
+select{font-family:inherit;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:8px}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+.mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{font-size:11px;padding:5px 10px;border-radius:14px;border:1px solid var(--border);background:var(--bg);color:var(--muted);cursor:pointer}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+.more{text-align:center;color:var(--muted);font-size:11px;padding:10px}
+
+/* 设置面板 */
+.srow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid #F4F5F7}
+.srow:last-child{border-bottom:none}
+.srow > label{font-size:12px;color:var(--muted);min-width:66px}
+.srow input[type=number]{
+  font-family:inherit;font-size:12px;padding:5px 8px;width:72px;
+  border:1px solid var(--border);border-radius:7px;outline:none;
+}
+.srow input[type=number]:focus{border-color:var(--blue)}
+.srow input[type=checkbox]{width:15px;height:15px;accent-color:var(--blue)}
+.dirpath{font-size:11px;color:var(--blue);background:var(--blue-soft);padding:3px 8px;border-radius:6px}
+
+/* 目录浏览器 */
+.dirlist{max-height:44vh;overflow:auto;margin:8px 0;border:1px solid var(--border);border-radius:8px}
+.diritem{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;border-bottom:1px solid #F4F5F7}
+.diritem:last-child{border-bottom:none}
+.diritem:hover{background:var(--blue-soft)}
+.diritem .dname{flex:1;font-size:12px}
+.diritem .dmeta{font-size:11px;color:var(--muted)}
+.diritem.is-watched{background:#F3FBF7}
+
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:99;align-items:center;justify-content:center}
+.modal.open{display:flex}
+.modal-box{background:var(--card);border-radius:12px;width:min(760px,90vw);max-height:80vh;padding:16px;display:flex;flex-direction:column}
+.modal-box pre{margin:0;flex:1;overflow:auto;font-size:12px;line-height:1.8;white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;background:var(--bg);padding:12px;border-radius:8px}
+
+/* 局域网访问 / 二维码 */
+#qrBox{background:#fff;padding:10px;border-radius:8px;display:inline-block}
+#qrBox svg{width:180px;height:180px;display:block}
+.lanurl{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;
+  background:var(--bg);padding:6px 8px;border-radius:6px;cursor:pointer;border:1px solid var(--border)}
+.lanurl:hover{border-color:var(--blue)}
+
+/* 模型下载进度 / 模型列表 */
+.dlbox{margin:8px 0 4px;padding:10px 12px;background:var(--bg);border-radius:8px;border:1px solid var(--border)}
+.dlhead{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:11px}
+.dlhead .dln{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlhead button{margin-left:auto;padding:3px 10px;font-size:11px}
+.dlbar{height:5px;background:#E6EAF0;border-radius:3px;overflow:hidden}
+.dlbar i{display:block;height:100%;width:0;background:var(--blue);border-radius:3px;transition:width .4s}
+/* 刚开始下载时百分比还是 0，用流动条表示"正在动" */
+.dlbar.indet i{width:38%!important;animation:dlslide 1.3s ease-in-out infinite}
+@keyframes dlslide{0%{transform:translateX(-105%)}100%{transform:translateX(275%)}}
+.mlist{border:1px solid var(--border);border-radius:8px;overflow:hidden;margin:4px 0 8px}
+.mitem{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:11px;border-bottom:1px solid #F4F5F7}
+.mitem:last-child{border-bottom:none}
+.mitem .mn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mitem .ms{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+.mitem .tag{font-size:10px;padding:1px 6px;border-radius:4px;flex:none}
+.tag-use{background:#E8F3EA;color:var(--green)}
+.tag-part{background:#FDF1E3;color:var(--amber)}
+.mitem button{padding:3px 9px;font-size:11px;flex:none}
+
+/* 手机排序栏（仅小屏显示） */
+.mob-sort{display:none;gap:6px;padding:0 14px 8px;overflow-x:auto;flex-wrap:nowrap;flex:none;-webkit-overflow-scrolling:touch}
+.mob-sort::-webkit-scrollbar{display:none}
+.mob-sort button{flex:0 0 auto;padding:5px 11px;font-size:11px;border-radius:14px}
+.mob-sort button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+
+/* 授权提示横幅 */
+#authBanner{display:none;margin:0 22px 10px;padding:10px 14px;border-radius:10px;
+  background:#FCEBEB;color:var(--red);font-size:12px;line-height:1.6}
+
+/* ==================== 手机竖屏适配 ==================== */
+@media (max-width: 720px){
+  header{padding:10px 14px;gap:8px;flex-wrap:wrap}
+  h1{font-size:14px}
+  .badge{font-size:10px;padding:2px 7px}
+
+  .stats{padding:10px 14px 8px;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .stat{min-width:62px;padding:6px 10px;flex:0 0 auto;border-radius:8px}
+  .stat .n{font-size:16px}
+  .stat .l{font-size:10px}
+
+  .toolbar{padding:0 14px 8px;gap:6px}
+  .toolbar input[type=text]{width:100%;order:-1}
+  .toolbar button{flex:1;padding:8px 10px}
+  #selInfo{display:none}
+
+  .mob-sort{display:flex}
+
+  .list{margin:0 14px 8px;border-radius:10px}
+  thead{display:none}
+  table,tbody{display:block}
+  tr{
+    display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;
+    position:relative;
+    border:1px solid var(--border);border-radius:10px;
+    margin:0 8px 8px;padding:10px 12px;background:var(--card);
+  }
+  tr:first-child{margin-top:8px}
+  tr:last-child{margin-bottom:8px}
+  tr:hover td{background:transparent}
+  td{display:block;border:none;padding:0}
+
+  td:nth-child(1){position:absolute;right:10px;top:9px}
+  td.name{
+    flex:1 1 100%;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;white-space:normal;font-weight:500;
+    margin-bottom:3px;padding-right:24px;line-height:1.45;
+  }
+  td:nth-child(3){flex:0 0 auto;margin-right:6px}          /* 语种 */
+  td:nth-child(4){flex:0 0 auto;margin-right:10px;font-size:11px;color:var(--muted)}
+  td:nth-child(5){display:none}                             /* 创建时间省略 */
+  td:nth-child(6){flex:0 0 auto;margin-right:8px}           /* 状态 */
+  td:nth-child(7){flex:0 1 auto;max-width:110px;margin-right:8px}  /* 模型 */
+  td:nth-child(8){display:none}                             /* 完成时间省略 */
+  td:nth-child(9){flex:0 0 auto;font-size:11px}             /* 耗时 */
+  td:nth-child(7)::before{content:"模型 ";color:#A8B0B8;font-size:10px}
+  td:nth-child(9)::before{content:"耗时 ";color:#A8B0B8;font-size:10px}
+  td.actions{flex:0 0 auto;margin-left:auto}
+  td.actions button{padding:5px 13px;font-size:12px}
+  .fullname{font-size:13px;line-height:1.75}
+
+  .panel{margin:0 14px 10px}
+  /* 手机上设置项太多，展开后改为全屏页，避免挤压列表和日志 */
+  .panel.open{
+    position:fixed;inset:0;z-index:60;margin:0;
+    border:none;border-radius:0;background:var(--card);
+    display:flex;flex-direction:column;
+  }
+  .panel.open .ph{
+    flex:none;padding:14px 16px;
+    border-bottom:1px solid var(--border);background:var(--card);
+  }
+  .panel.open .ph .caret{display:none}
+  .panel.open .close-x{display:block}
+  /* 选择器要和基础规则同权重，否则 max-height 会被上面那条盖住 */
+  .panel.collapsible.open .pb{
+    flex:1;max-height:none;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+    padding:6px 16px 28px;
+  }
+  .srow{gap:8px}
+  .srow > label{min-width:56px;font-size:11px}
+  .srow input[type=text],.srow select{width:100%!important}
+  .player-box{width:100vw!important;height:100vh;max-height:100vh;border-radius:0;
+    display:flex;flex-direction:column;padding:0}
+  .player-head{padding:12px 14px;margin-bottom:0}
+  #playerVideo{flex:1;max-height:none;border-radius:0}
+  td.actions button.mini{padding:5px 10px}
+  .mitem{flex-wrap:wrap;row-gap:4px}
+  .mitem .mn{flex:1 1 100%}
+  .logpanel #logs{height:72px}
+
+  #authBanner{margin:0 14px 10px}
+  .modal-box{width:94vw!important;max-height:86vh}
+  #qrBox svg{width:150px;height:150px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>NAS 中文字幕</h1>
+  <span class="badge" id="hub">连接中...</span>
+  <span class="badge" id="modelBadge">翻译模型: -</span>
+</header>
+
+<div class="stats" id="stats"></div>
+
+<div class="toolbar">
+  <input type="text" id="search" placeholder="搜索影片名...">
+  <button onclick="reloadAll()">刷新清单</button>
+  <button class="primary" id="startBtn" onclick="startExtract()" disabled>开始翻译选中项</button>
+  <span class="muted" id="selInfo">未选择影片</span>
+</div>
+
+<div id="authBanner"></div>
+
+<div class="mob-sort" id="mobSort">
+  <button data-key="name" onclick="setSort('name')">名称</button>
+  <button data-key="lang" onclick="setSort('lang')">语种</button>
+  <button data-key="size" onclick="setSort('size')">大小</button>
+  <button data-key="ctime" onclick="setSort('ctime')">创建时间</button>
+  <button data-key="status" onclick="setSort('status')">状态</button>
+  <button data-key="model" onclick="setSort('model')">模型</button>
+  <button data-key="done" onclick="setSort('done')">完成时间</button>
+  <button data-key="elapsed" onclick="setSort('elapsed')">耗时</button>
+</div>
+
+<div class="list" id="listWrap">
+  <table>
+    <thead><tr>
+      <th style="width:34px"></th>
+      <th class="sortable" data-key="name">影片<span class="arrow"></span></th>
+      <th class="sortable" data-key="lang" style="width:66px">语种<span class="arrow"></span></th>
+      <th class="sortable" data-key="size" style="width:80px">大小<span class="arrow"></span></th>
+      <th class="sortable" data-key="ctime" style="width:88px">创建<span class="arrow"></span></th>
+      <th class="sortable" data-key="status" style="width:100px">状态<span class="arrow"></span></th>
+      <th class="sortable" data-key="model" style="width:90px">模型<span class="arrow"></span></th>
+      <th class="sortable" data-key="done" style="width:86px">完成<span class="arrow"></span></th>
+      <th class="sortable" data-key="elapsed" style="width:56px">耗时<span class="arrow"></span></th>
+      <th style="width:186px">操作</th>
+    </tr></thead>
+    <tbody id="videoBody"></tbody>
+  </table>
+</div>
+
+<div class="panel collapsible" id="settingsPanel">
+  <div class="ph" onclick="togglePanel()">
+    <span class="ph-title">设置</span>
+    <span class="muted" id="settingsInline">-</span>
+    <span class="caret">▸</span>
+    <span class="close-x" onclick="event.stopPropagation();togglePanel()">✕</span>
+  </div>
+  <div class="pb">
+    <div class="srow">
+      <label>NAS 地址</label>
+      <input type="text" id="hubInput" placeholder="http://192.168.1.10:8899" style="width:220px">
+      <button onclick="saveHub()">保存并连接</button>
+      <span class="muted" id="hubState">-</span>
+    </div>
+
+    <div class="srow">
+      <label>手机访问</label>
+      <label style="display:flex;align-items:center;gap:6px;min-width:auto;color:var(--text);cursor:pointer">
+        <input type="checkbox" id="lanAccess" onchange="toggleLan()"> 允许局域网访问
+      </label>
+      <span class="muted" id="lanState">-</span>
+      <button onclick="showQr()" id="qrBtn" style="display:none">二维码</button>
+    </div>
+    <div class="srow" id="lanUrlRow" style="display:none">
+      <label>访问地址</label>
+      <span class="lanurl" id="lanUrl" onclick="copyLanUrl()" title="点击复制">-</span>
+    </div>
+
+    <div class="srow">
+      <label>监视目录</label>
+      <span class="dirpath" id="curDirs">-</span>
+      <button onclick="openBrowser()">切换目录</button>
+    </div>
+
+    <div class="srow">
+      <label>翻译模型</label>
+      <select id="modelSelect" onchange="switchModel(this.value)"></select>
+      <span class="muted" id="modelMeta"></span>
+    </div>
+
+    <div class="mlist" id="modelList"></div>
+    <div class="mrow" style="justify-content:space-between;margin-bottom:8px">
+      <span class="muted" id="diskInfo">-</span>
+      <button onclick="revealModels()">在访达中打开</button>
+    </div>
+
+    <div class="dlbox" id="dlBox" style="display:none">
+      <div class="dlhead">
+        <span class="dln" id="dlName">-</span>
+        <span class="muted" id="dlStat">-</span>
+        <button onclick="cancelDownload()">停止</button>
+      </div>
+      <div class="dlbar" id="dlBar"><i id="dlFill"></i></div>
+    </div>
+
+    <div class="srow">
+      <label>下载模型</label>
+      <input type="text" id="repoInput" placeholder="mlx-community/Qwen2.5-14B-Instruct-4bit" style="width:330px">
+      <button onclick="pullModel()" id="pullBtn">下载</button>
+    </div>
+
+    <div class="mrow" id="quickRepos" style="margin-top:2px"></div>
+
+    <div class="srow">
+      <label>翻译参数</label>
+      <span class="muted">批次</span>
+      <input type="number" id="batchSize" min="1" max="80">
+      <span class="muted">上文参考</span>
+      <input type="number" id="contextSize" min="0" max="40" title="每条字幕附带前几条的原文+译文作为语境，0 为关闭">
+      <span class="muted">温度</span>
+      <input type="number" id="temperature" min="0" max="1.5" step="0.1">
+      <span class="muted">上限</span>
+      <input type="number" id="maxTokens" min="256" max="8192" step="256">
+      <button class="primary" onclick="saveSettings()">保存</button>
+    </div>
+
+    <div class="srow">
+      <label>模型内存</label>
+      <label style="display:flex;align-items:center;gap:6px;min-width:auto;color:var(--text);cursor:pointer">
+        <input type="checkbox" id="keepLoaded" onchange="saveSettings()"> 常驻内存
+      </label>
+      <span class="muted" id="memStatus">-</span>
+      <button onclick="unloadModel()">立即释放</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel logpanel">
+  <div class="ph"><span class="ph-title">处理日志</span></div>
+  <div id="logs">暂无日志</div>
+</div>
+
+<div id="playerModal" class="modal" onclick="if(event.target===this)closePlayer()">
+  <div class="modal-box player-box">
+    <div class="mrow player-head">
+      <div class="ptitle">
+        <strong id="playerName">-</strong>
+        <span class="muted" id="playerMeta"></span>
+      </div>
+      <button onclick="closePlayer()">关闭</button>
+    </div>
+    <video id="playerVideo" controls playsinline preload="metadata">
+      <track id="playerTrack" kind="subtitles" srclang="zh" label="中文" default>
+    </video>
+  </div>
+</div>
+
+<div class="modal" id="nameModal" onclick="if(event.target===this)closeName()">
+  <div class="modal-box" style="width:min(520px,92vw)">
+    <div class="mrow" style="justify-content:space-between;margin-bottom:10px">
+      <strong>完整文件名</strong>
+      <button onclick="closeName()">关闭</button>
+    </div>
+    <div id="nameText" class="fullname"></div>
+    <div class="mrow" style="margin-top:12px;justify-content:flex-end">
+      <button class="primary" onclick="copyName()">复制</button>
+    </div>
+  </div>
+</div>
+
+<div id="qrModal" class="modal" onclick="if(event.target===this)closeQr()">
+  <div class="modal-box" style="width:min(400px,92vw);align-items:center;text-align:center">
+    <div class="mrow" style="justify-content:space-between;width:100%;margin-bottom:10px">
+      <strong>手机扫码访问</strong>
+      <button onclick="closeQr()">关闭</button>
+    </div>
+    <div id="qrBox"></div>
+    <div class="muted" style="margin-top:10px;font-size:11px;line-height:1.7">
+      用手机相机或微信扫一扫<br>页面可「添加到主屏幕」当 App 用
+    </div>
+    <div class="lanurl" id="qrUrl" style="margin-top:10px;width:100%" onclick="copyLanUrl()"></div>
+  </div>
+</div>
+
+<div id="browser" class="modal" onclick="if(event.target===this)closeBrowser()">
+  <div class="modal-box" style="width:min(600px,90vw)">
+    <div class="mrow" style="justify-content:space-between;margin-bottom:6px">
+      <strong>选择影片目录</strong>
+      <button onclick="closeBrowser()">关闭</button>
+    </div>
+    <div class="muted" id="browserPath" style="word-break:break-all;font-size:11px"></div>
+    <div class="mrow dirhead">
+      <span class="muted">这个文件夹的默认语种</span>
+      <select id="dirLang" onchange="setDirLang(this.value)"></select>
+      <span class="muted" id="dirLangHint" style="font-size:10px"></span>
+    </div>
+    <div class="dirlist" id="dirList"></div>
+    <div class="mrow" style="justify-content:space-between">
+      <span class="muted" id="browserHint"></span>
+      <div class="mrow">
+        <button onclick="browseUp()" id="upBtn">上一级</button>
+        <button class="primary" onclick="pickCurrent()">使用当前目录</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="mrow" style="justify-content:space-between;margin-bottom:10px">
+      <strong id="modalTitle">字幕预览</strong>
+      <button onclick="closeModal()">关闭</button>
+    </div>
+    <div class="muted" id="modalPath" style="margin-bottom:8px;word-break:break-all"></div>
+    <pre id="modalBody"></pre>
+  </div>
+</div>
+
+<script>
+let videos = [];
+let selected = new Set();
+let filterStatus = 'all';     // 顶部统计卡片筛选
+let renderLimit = 60;         // 无限滚动：当前渲染条数
+let filteredTotal = 0;
+let lastSig = '';
+
+const PAGE = 60;
+const MAX_RENDER = 600;      // 单次最多渲染多少行，再多会让滚动变卡
+const STATUS_LABEL = {
+  extracting:'提取音轨中', pending:'等待处理', processing:'处理中',
+  done:'已完成', failed:'失败', none:'未处理'
+};
+
+// 当前渲染出的行：下标 -> video 对象。
+// 所有按钮只传数字下标，避免文件名里的引号破坏内联 JS。
+let _view = [];
+
+// 排序：null 表示保持后端默认顺序（最近修改在前）
+let sortKey = null;
+let sortDir = -1;      // -1 降序, 1 升序
+
+const STATUS_ORDER = {extracting:0, processing:1, pending:2, failed:3, done:4, none:5};
+
+// 支持手动指定的源语种（whisper 能识别的常见语言）
+const LANGS = [
+  ['', '自动'], ['zh','中文'], ['en','英语'], ['ja','日语'], ['ko','韩语'],
+  ['ru','俄语'], ['fr','法语'], ['de','德语'], ['es','西语'], ['it','意语'],
+  ['pt','葡语'], ['th','泰语'], ['vi','越南语'], ['ar','阿语'], ['hi','印地语'],
+];
+const LANG_NAME = {};
+LANGS.forEach(([v, n]) => { LANG_NAME[v] = n; });
+
+function fmtDur(s){
+  if(s === null || s === undefined || s === '') return '-';
+  s = Math.round(Number(s));
+  if(!s) return '-';
+  if(s < 60) return s + 's';
+  if(s < 3600) return Math.floor(s / 60) + 'm' + (s % 60 ? (s % 60) + 's' : '');
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h + 'h' + (m ? m + 'm' : '');
+}
+
+function shortModel(m){
+  if(!m) return '-';
+  return String(m).replace(/^models\//, '')
+    .replace(/-instruct-4bit$/i, '').replace(/-4bit$/i, '')
+    .replace(/^whisper-/i, 'w-');
+}
+
+function isNarrow(){
+  return window.matchMedia('(max-width: 720px)').matches;
+}
+
+// 手机上没法 hover，点文件名弹全文
+function showName(i){
+  const v = _view[i];
+  if(!v) return;
+  document.getElementById('nameText').textContent = v.name;
+  document.getElementById('nameModal').classList.add('open');
+}
+function closeName(){
+  document.getElementById('nameModal').classList.remove('open');
+}
+function copyName(){
+  const t = document.getElementById('nameText').textContent;
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(t).then(()=>alert('已复制文件名'), ()=>alert(t));
+  }else{
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById('nameText'));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    alert('已选中，可长按复制');
+  }
+}
+
+// 修改单个影片的源语种
+async function setLangAt(i, lang){
+  const v = _view[i];
+  if(!v) return;
+  try{
+    await api('/api/lang', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({path: v.path, language: lang})});
+    v.lang = lang;
+    v.lang_source = lang ? 'video' : 'auto';
+    render(true);
+  }catch(e){
+    alert('设置失败：' + e.message);
+  }
+}
+
+function fmtTime(ts){
+  if(!ts) return '-';
+  const d = new Date(ts * 1000);
+  if(isNaN(d.getTime())) return '-';
+  const p = n => String(n).padStart(2, '0');
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear()
+    ? `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+    : `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+
+function sortList(list){
+  if(!sortKey) return list;
+  const getter = {
+    name:    v => v.name || '',
+    size:    v => v.size || 0,
+    ctime:   v => v.ctime || 0,
+    status:  v => STATUS_ORDER[v.task_status || 'none'],
+    done:    v => v.task_updated || 0,
+    lang:    v => v.lang || 'zz',              // 未指定的排到最后
+    model:   v => v.translate_model || '',
+    elapsed: v => v.elapsed || 0,
+  }[sortKey];
+  if(!getter) return list;
+  return [...list].sort((a, b) => {
+    const va = getter(a), vb = getter(b);
+    if(typeof va === 'string'){
+      return va.localeCompare(vb, 'zh-CN') * sortDir;
+    }
+    return (va - vb) * sortDir;
+  });
+}
+
+function setSort(key){
+  if(sortKey !== key){ sortKey = key; sortDir = -1; }
+  else if(sortDir === -1){ sortDir = 1; }
+  else { sortKey = null; sortDir = -1; }   // 第三次点恢复默认
+  renderLimit = PAGE;
+  updateSortHeaders();
+  render(false);
+}
+
+function updateSortHeaders(){
+  document.querySelectorAll('th.sortable').forEach(th => {
+    const active = th.dataset.key === sortKey;
+    th.classList.toggle('active', active);
+    th.querySelector('.arrow').textContent =
+      active ? (sortDir === -1 ? '▼' : '▲') : '';
+  });
+  document.querySelectorAll('#mobSort button').forEach(b => {
+    b.classList.toggle('on', b.dataset.key === sortKey);
+  });
+}
+
+function esc(s){  return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  }[c]));
+}
+
+function fmtSize(b){
+  if(!b) return '-';
+  const g = b/1024/1024/1024;
+  return g>=1 ? g.toFixed(1)+' GB' : (b/1024/1024).toFixed(0)+' MB';
+}
+function statusHtml(v){
+  const s = v.task_status || 'none';
+  let label = STATUS_LABEL[s] || s;
+  // processing 阶段细分：转录 / 翻译
+  if(s === 'processing' && v.progress && v.progress.stage){
+    const st = v.progress.stage;
+    label = st === '转录' ? '转录中' : (st === '翻译' ? '翻译中' : st);
+  }
+  // 进度：NAS 提取阶段用 extract_percent，本地处理阶段用 progress
+  let pct = null;
+  if(s === 'extracting' && typeof v.extract_percent === 'number') pct = v.extract_percent;
+  else if(v.progress && typeof v.progress.percent === 'number') pct = v.progress.percent;
+  const bar = (pct === null) ? '' :
+    `<div class="prow"><div class="pbar"><i style="width:${Math.max(2,Math.min(100,pct))}%"></i></div>` +
+    `<span class="pct">${pct.toFixed(0)}%</span></div>`;
+  return `<div class="stcell"><span class="st ${s}">${label}</span>${bar}</div>`;
+}
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  if(r.status === 401){
+    showAuthBanner();
+    throw new Error('unauthorized');
+  }
+  return r.json();
+}
+
+function showAuthBanner(){
+  const b = document.getElementById('authBanner');
+  b.style.display = 'block';
+  b.textContent = '需要访问令牌。请从 Mac 应用「设置 → 手机访问」里扫描二维码，或复制带令牌的完整链接在浏览器打开。';
+}
+
+/* ---------- 统计（可点击筛选） ---------- */
+function setFilter(st){
+  filterStatus = (filterStatus === st) ? 'all' : st;
+  renderLimit = PAGE;
+  render(false);
+  loadStats();
+}
+async function loadStats(){
+  try{
+    const s = await api('/api/stats');
+    if(s.error){
+      document.getElementById('hub').textContent='连接失败';
+      expandSettings();
+      return;
+    }
+    document.getElementById('hub').textContent='已连接 NAS';
+    const items=[
+      ['all','总任务',s.total],
+      ['extracting','提取中',s.extracting],
+      ['pending','等待处理',s.pending],
+      ['processing','处理中',s.processing],
+      ['done','已完成',s.done],
+      ['failed','失败',s.failed],
+    ];
+    document.getElementById('stats').innerHTML = items.map(([k,l,n])=>
+      `<div class="stat ${filterStatus===k?'active':''}" onclick="setFilter('${k}')">` +
+      `<div class="n">${n}</div><div class="l">${l}</div></div>`
+    ).join('');
+  }catch(e){
+    document.getElementById('hub').textContent='连接失败';
+    expandSettings();
+  }
+}
+
+/* ---------- 列表 ---------- */
+function currentList(){
+  const kw = document.getElementById('search').value.trim().toLowerCase();
+  let list = videos;
+  if(filterStatus !== 'all'){
+    list = list.filter(v => (v.task_status || 'none') === filterStatus);
+  }
+  if(kw) list = list.filter(v => v.name.toLowerCase().includes(kw));
+  // 进行中的置顶，其次失败的，其余保持原顺序（稳定排序）
+  const rank = v => {
+    const s = v.task_status;
+    if(s === 'extracting' || s === 'pending' || s === 'processing') return 0;
+    if(s === 'failed') return 1;
+    return 2;
+  };
+  // 用户主动排序时不干预；否则进行中置顶、失败其次
+  if(!sortKey){
+    list = [...list].sort((a, b) => rank(a) - rank(b));
+  }
+  return sortList(list);
+}
+function render(keepScroll){
+  const wrap = document.getElementById('listWrap');
+  const st = wrap.scrollTop;
+  const list = currentList();
+  filteredTotal = list.length;
+  const body = document.getElementById('videoBody');
+
+  if(!list.length){
+    body.innerHTML = '<tr><td colspan="10" class="empty">没有符合条件的影片</td></tr>';
+    if(!keepScroll) wrap.scrollTop = 0;
+    return;
+  }
+
+  const shown = list.slice(0, renderLimit);
+  _view = shown;
+  body.innerHTML = shown.map((v, i)=>{
+    const sel = selected.has(v.path) ? 'checked' : '';
+    let action = '';
+    const playBtn = `<button class="mini" onclick="act('play',${i})" title="在线预览（带字幕）">播放</button>`;
+    if(v.task_status === 'done')
+      action = playBtn +
+        `<button class="mini" onclick="act('sub',${i})">字幕</button>` +
+        `<button class="mini" onclick="act('retry',${i})">重译</button>` +
+        `<button class="mini danger" onclick="act('delsub',${i})" title="删除 NAS 上的字幕文件">删除</button>`;
+    else if(v.task_status === 'failed')
+      action = playBtn + `<button class="mini" onclick="act('retry',${i})" title="${esc(v.error || '重试')}">重试</button>`;
+    else if(['extracting','pending','processing'].includes(v.task_status))
+      action = playBtn + `<button class="mini" onclick="act('cancel',${i})">取消</button>`;
+    else
+      action = playBtn + `<button onclick="act('start',${i})">翻译此片</button>`;
+
+    const langCls = v.lang_source === 'dir' ? ' lang-dir' : (v.lang ? '' : ' lang-auto');
+    const langOpts = (() => {
+      const opts = LANGS.map(([val, nm]) =>
+        `<option value="${val}" ${val === (v.lang || '') ? 'selected' : ''}>${nm}</option>`).join('');
+      // 语种不在预设列表里时补一个，避免下拉显示错误
+      if(v.lang && !LANG_NAME[v.lang]){
+        return `<option value="${esc(v.lang)}" selected>${esc(v.lang.toUpperCase())}</option>` + opts;
+      }
+      return opts;
+    })();
+    const narrow = isNarrow();
+    const hasModel = !!v.translate_model;
+    const hasDur = v.elapsed !== null && v.elapsed !== undefined && v.elapsed !== '';
+    return `<tr>
+      <td><input type="checkbox" ${sel} onchange="toggleAt(${i},this.checked)" ${v.task_status?'disabled':''}></td>
+      <td class="name" ${narrow ? `onclick="showName(${i})"` : ''} title="${esc(v.name)}">${esc(v.name)}</td>
+      <td><select class="langsel${langCls}" onchange="setLangAt(${i},this.value)" title="${v.lang_source === 'dir' ? '继承文件夹默认语种' : (v.lang_source === 'auto' ? '自动识别' : '手动指定')}">${langOpts}</select></td>
+      <td>${fmtSize(v.size)}</td>
+      <td class="tm">${fmtTime(v.ctime)}</td>
+      <td>${statusHtml(v)}</td>
+      <td class="mdl" ${narrow && !hasModel ? 'style="display:none"' : ''} title="${esc(v.translate_model || '')}">${hasModel ? esc(shortModel(v.translate_model)) : '-'}</td>
+      <td class="tm">${v.task_status === 'done' ? fmtTime(v.task_updated) : '-'}</td>
+      <td class="tm" ${narrow && !hasDur ? 'style="display:none"' : ''}>${fmtDur(v.elapsed)}</td>
+      <td class="actions">${action}</td>
+    </tr>`;
+  }).join('') + (filteredTotal > shown.length
+      ? `<tr><td colspan="10" class="more">已显示 ${shown.length} / ${filteredTotal}` +
+        (shown.length >= MAX_RENDER ? '（已达显示上限，请用搜索或筛选缩小范围）' : '，继续下滑加载更多') +
+        `</td></tr>`
+      : '');
+
+  if(keepScroll) wrap.scrollTop = st;
+  else wrap.scrollTop = 0;
+}
+
+/* 统一的行内操作入口（只接收下标，天然不受文件名特殊字符影响） */
+function act(kind, i){
+  const v = _view[i];
+  if(!v) return;
+  if(kind === 'sub') downloadSub(v.id);
+  else if(kind === 'cancel') cancelTask(v.id);
+  else if(kind === 'play') openPlayer(v);
+  else if(kind === 'delsub') deleteSubtitle(v);
+  else startOne(v.path);          // start / retry
+}
+
+/* ---------- 播放器 ---------- */
+function openPlayer(v){
+  const modal = document.getElementById('playerModal');
+  const video = document.getElementById('playerVideo');
+  const track = document.getElementById('playerTrack');
+  document.getElementById('playerName').textContent = v.name;
+  document.getElementById('playerMeta').textContent =
+    [fmtSize(v.size), v.lang ? ('源语种 ' + (LANG_NAME[v.lang] || v.lang)) : '自动识别'].join(' · ');
+
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+
+  video.src = '/api/stream?path=' + encodeURIComponent(v.path);
+  // 有字幕就挂上，没有就移除，避免浏览器报 404
+  if(v.task_status === 'done'){
+    track.src = '/api/subtitle/vtt?id=' + encodeURIComponent(v.id) + '&t=' + Date.now();
+    track.style.display = '';
+  }else{
+    track.removeAttribute('src');
+    track.style.display = 'none';
+  }
+  modal.classList.add('open');
+  video.load();
+  video.play().catch(()=>{});      // 自动播放被拦就等用户点
+}
+
+function closePlayer(){
+  const video = document.getElementById('playerVideo');
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  document.getElementById('playerModal').classList.remove('open');
+}
+
+async function deleteSubtitle(v){
+  const msg = `删除「${v.name}」的字幕文件？\n\n会从 NAS 上删除 .srt 文件，任务记录也会清空（回到未处理）。\n影片本身不受影响。`;
+  if(!confirm(msg)) return;
+  const d = await api('/api/subtitle/delete', {method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id: v.id, name: v.name})});
+  if(d.error){ alert(d.error); return; }
+  await reloadAll();
+}
+function toggleAt(i, checked){
+  const v = _view[i];
+  if(v) toggle(v.path, checked);
+}
+
+function sigOf(list){
+  let s = list.length + '|';
+  for(let i=0;i<list.length;i++){
+    const v = list[i];
+    s += (v.task_status||'') + (v.extract_percent||'') + (v.progress?v.progress.percent:'') + ',';
+  }
+  return s;
+}
+let _loadingVideos = false;
+async function loadVideos(force){
+  if(_loadingVideos) return;          // 防止慢请求堆积
+  _loadingVideos = true;
+  try{
+    const d = await api('/api/videos');
+    const next = d.videos || [];
+    const sig = sigOf(next);
+    videos = next;
+    if(force || sig !== lastSig){ lastSig = sig; render(true); }
+  }catch(e){}finally{
+    _loadingVideos = false;
+  }
+}
+async function reloadAll(){ renderLimit = PAGE; await loadVideos(true); loadStats(); loadLogs(); }
+
+document.getElementById('listWrap').addEventListener('scroll', function(){
+  if(this.scrollTop + this.clientHeight >= this.scrollHeight - 160){
+    if(renderLimit < filteredTotal && renderLimit < MAX_RENDER){
+      renderLimit += PAGE;
+      render(true);
+    }
+  }
+});
+
+function toggle(path, checked){
+  if(checked) selected.add(path); else selected.delete(path);
+  const n = selected.size;
+  document.getElementById('startBtn').disabled = n === 0;
+  document.getElementById('selInfo').textContent = n ? `已选 ${n} 部` : '未选择影片';
+}
+function clearSelection(){
+  selected.clear();
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('selInfo').textContent = '未选择影片';
+}
+async function startExtract(){
+  const paths = [...selected];
+  if(!paths.length) return;
+  await api('/api/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths})});
+  clearSelection();
+  setTimeout(reloadAll, 600);
+}
+async function startOne(path){
+  await api('/api/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:[path]})});
+  setTimeout(reloadAll, 600);
+}
+async function cancelTask(id){
+  await api('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  setTimeout(reloadAll, 400);
+}
+async function downloadSub(id){
+  const d = await api('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  if(d.error){ alert(d.error); return; }
+  document.getElementById('modalTitle').textContent='字幕预览';
+  document.getElementById('modalPath').textContent=d.path||'';
+  document.getElementById('modalBody').textContent=d.content||'（空）';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+
+/* ---------- 日志 ---------- */
+async function loadLogs(){
+  const d = await api('/api/logs');
+  const el = document.getElementById('logs');
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+  el.innerHTML = (d.logs && d.logs.length) ? d.logs.map(l=>`<div>${esc(l)}</div>`).join('') : '暂无日志';
+  if(atBottom) el.scrollTop = el.scrollHeight;
+}
+
+/* ---------- 设置 ---------- */
+let watchDirs = [];
+let browseData = null;
+let _dirItems = [];
+let _repos = [];
+
+function togglePanel(){
+  document.getElementById('settingsPanel').classList.toggle('open');
+}
+
+function updateSettingsInline(){
+  const dirs = watchDirs.map(d => d.split('/').pop()).join('、') || '未设置';
+  const model = document.getElementById('modelSelect').value || '-';
+  const keep = document.getElementById('keepLoaded').checked ? '常驻' : '用完释放';
+  document.getElementById('settingsInline').textContent = `目录 ${dirs} · ${model} · ${keep}`;
+}
+
+async function loadModels(){
+  const d = await api('/api/models');
+  const sel = document.getElementById('modelSelect');
+  const local = d.local || [];
+  _models = local;
+  _curModel = d.current || '';
+
+  const ready = local.filter(m => m.ready);
+  if(ready.length){
+    sel.innerHTML = ready.map(m=>
+      `<option value="${esc(m.id)}" ${m.id===d.current?'selected':''}>${esc(m.id)}（${m.size_gb} GB）</option>`
+    ).join('');
+  }else{
+    sel.innerHTML = '<option value="">（暂无可用模型）</option>';
+  }
+  const cur = local.find(m => m.id === d.current);
+  document.getElementById('modelMeta').textContent = cur ? cur.size_gb + ' GB' : '';
+  document.getElementById('modelBadge').textContent = '翻译模型: ' + (d.current || '-');
+
+  // 首次使用：一个可用模型都没有 → 引导下载
+  if(!ready.length){
+    expandSettings();
+    document.getElementById('memStatus').textContent = '还没有可用模型，请先下载一个（见上方「下载模型」）';
+    document.getElementById('memStatus').style.color = 'var(--amber)';
+  }
+
+  renderModelList();
+  document.getElementById('diskInfo').textContent =
+    `剩余磁盘 ${d.disk_free_gb ?? '-'} GB`;
+
+  const recs = d.recommended || [];
+  _repos = recs;
+  document.getElementById('quickRepos').innerHTML = recs.length
+    ? '<span class="muted">快速下载：</span>' + recs.map((r, i)=>
+        `<span class="chip" onclick="pickRepo(${i})">${esc(r.split('/').pop())}</span>`).join('')
+    : '';
+  updateSettingsInline();
+}
+
+/* ---------- 模型管理 ---------- */
+let _models = [];
+let _curModel = '';
+let _dlTimer = null;
+
+function renderModelList(){
+  const el = document.getElementById('modelList');
+  if(!_models.length){
+    el.innerHTML = '<div class="mitem"><span class="mn muted">还没有下载任何模型</span></div>';
+    return;
+  }
+  el.innerHTML = _models.map((m, i)=>{
+    let tag = '';
+    if(m.id === _curModel) tag += '<span class="tag tag-use">当前</span>';
+    if(m.in_use) tag += '<span class="tag tag-use">已加载</span>';
+    if(!m.ready) tag += `<span class="tag tag-part">${m.downloading ? '下载中' : '不完整'}</span>`;
+    return `<div class="mitem">
+      <span class="mn" title="${esc(m.id)}">${esc(m.id)}</span>
+      <span class="ms">${m.size_gb} GB</span>
+      ${tag}
+      <button onclick="revealModel(${i})">定位</button>
+      <button onclick="deleteModel(${i})">删除</button>
+    </div>`;
+  }).join('');
+}
+
+async function revealModel(i){
+  const m = _models[i];
+  const d = await api('/api/models/reveal',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name: m ? m.id : ''})});
+  if(d.error) alert(d.error);
+}
+async function revealModels(){
+  const d = await api('/api/models/reveal',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:''})});
+  if(d.error) alert(d.error);
+}
+
+async function deleteModel(i){
+  const m = _models[i];
+  if(!m) return;
+  const warn = m.in_use
+    ? `「${m.id}」正在使用中，删除后会自动切换到其他模型。\n\n确定删除？`
+    : `删除模型「${m.id}」？\n占用 ${m.size_gb} GB，删除后需要重新下载。`;
+  if(!confirm(warn)) return;
+  const d = await api('/api/models/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:m.id})});
+  if(d.error){ alert(d.error); return; }
+  await loadModels();
+  await loadSettings();
+  loadLogs();
+}
+
+function startDlPoll(){
+  /* 保留接口：实际的轮询由全局定时器负责，见文件末尾 */
+}
+function stopDlPoll(){}
+
+async function pollDl(){
+  try{
+    const d = await api('/api/model/progress');
+    const box = document.getElementById('dlBox');
+    if(d.active){
+      if(box.style.display === 'none' || !box.style.display){
+        box.style.display = 'block';
+      }
+      document.getElementById('dlName').textContent = d.name || '-';
+      const pct = Math.max(0, Math.min(100, d.percent || 0));
+      // 低于 1% 时用流动条，避免"一直停在 0%"看着像卡死
+      document.getElementById('dlBar').classList.toggle('indet', pct < 1);
+      document.getElementById('dlFill').style.width = pct.toFixed(1) + '%';
+      let txt;
+      if(d.preparing || !d.total_mb){
+        txt = d.file ? `准备中 · ${d.file}` : '准备中…';
+      }else{
+        const parts = [`${pct.toFixed(1)}%`,
+                       `${d.done_mb.toFixed(0)}/${d.total_mb.toFixed(0)} MB`];
+        if(d.speed) parts.push(`${d.speed.toFixed(1)} MB/s`);
+        if(d.elapsed) parts.push(`${Math.round(d.elapsed)}s`);
+        txt = parts.join(' · ');
+      }
+      document.getElementById('dlStat').textContent = txt;
+    }else if(box.style.display && box.style.display !== 'none'){
+      box.style.display = 'none';
+      await loadModels();
+      loadLogs();
+    }
+  }catch(e){}
+}
+
+async function cancelDownload(){
+  if(!confirm('停止下载？\n\n已下载的部分会保留，下次重新下载可以续传。')) return;
+  await api('/api/model/cancel',{method:'POST'});
+  setTimeout(pollDl, 300);
+}
+function pickRepo(i){
+  const r = _repos[i];
+  if(r) document.getElementById('repoInput').value = r;
+}
+
+async function refreshDirs(){
+  try{
+    const d = await api('/api/dirs');
+    watchDirs = d.watch_dirs || [];
+    document.getElementById('curDirs').textContent = watchDirs.join('、') || '未设置';
+    updateSettingsInline();
+  }catch(e){}
+}
+
+/* ---------- NAS 地址 ---------- */
+async function loadHub(){
+  try{
+    const d = await api('/api/hub');
+    document.getElementById('hubInput').value = d.url || '';
+    const el = document.getElementById('hubState');
+    el.textContent = d.alive ? '已连接' : '连接失败';
+    el.style.color = d.alive ? 'var(--green)' : 'var(--red)';
+  }catch(e){}
+}
+async function saveHub(){
+  const url = document.getElementById('hubInput').value.trim();
+  if(!url){ alert('请填写 NAS 地址，例如 http://192.168.1.10:8899'); return; }
+  const el = document.getElementById('hubState');
+  el.textContent = '连接中...'; el.style.color = 'var(--muted)';
+  const d = await api('/api/hub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+  if(d.error){
+    el.textContent = '连接失败'; el.style.color = 'var(--red)';
+    alert(d.error);
+    return;
+  }
+  el.textContent = '已连接'; el.style.color = 'var(--green)';
+  await refreshDirs(); await reloadAll(); await loadLogs();
+}
+function expandSettings(){
+  document.getElementById('settingsPanel').classList.add('open');
+}
+
+/* ---------- 局域网访问 ---------- */
+let _qrSvg = '', _lanUrl = '';
+
+async function loadNetwork(){
+  try{
+    const d = await api('/api/network');
+    document.getElementById('lanAccess').checked = !!d.lan_access;
+    const st = document.getElementById('lanState');
+    const urlRow = document.getElementById('lanUrlRow');
+    const qrBtn = document.getElementById('qrBtn');
+    if(d.lan_access){
+      st.textContent = '已开启';
+      st.style.color = 'var(--green)';
+      _qrSvg = d.qr_svg || '';
+      _lanUrl = d.url || '';
+      const urlEl = document.getElementById('lanUrl');
+      urlEl.textContent = d.url || '（未获取到地址）';
+      const alts = d.alt_urls || [];
+      urlEl.title = alts.length
+        ? '点击复制。如果连不上，试试：\n' + alts.join('\n')
+        : '点击复制';
+      urlRow.style.display = 'flex';
+      qrBtn.style.display = _qrSvg ? 'inline-block' : 'none';
+    }else{
+      st.textContent = '仅本机';
+      st.style.color = 'var(--muted)';
+      urlRow.style.display = 'none';
+      qrBtn.style.display = 'none';
+    }
+  }catch(e){}
+}
+
+async function toggleLan(){
+  const on = document.getElementById('lanAccess').checked;
+  await api('/api/network',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({lan_access:on})});
+  await loadNetwork();
+  alert(on
+    ? '已开启局域网访问。\n\n需要重启应用才会生效，重启后这里会显示二维码和访问地址。'
+    : '已关闭局域网访问，重启应用后生效。');
+}
+
+function showQr(){
+  document.getElementById('qrBox').innerHTML = _qrSvg || '<span class="muted">二维码不可用</span>';
+  document.getElementById('qrUrl').textContent = _lanUrl || '-';
+  document.getElementById('qrModal').classList.add('open');
+}
+function closeQr(){
+  document.getElementById('qrModal').classList.remove('open');
+}
+function copyLanUrl(){
+  if(!_lanUrl) return;
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(_lanUrl).then(
+      () => alert('链接已复制'),
+      () => alert(_lanUrl)
+    );
+  }else{
+    alert(_lanUrl);   // 非 HTTPS 环境下剪贴板不可用，直接显示
+  }
+}
+
+async function loadSettings(){
+  try{
+    const d = await api('/api/settings');
+    const t = d.translate || {};
+    document.getElementById('batchSize').value = t.batch_size ?? 15;
+    document.getElementById('contextSize').value = t.context_size ?? 0;
+    document.getElementById('temperature').value = t.temperature ?? 0.2;
+    document.getElementById('maxTokens').value = t.max_tokens ?? 2048;
+    document.getElementById('keepLoaded').checked = t.keep_loaded !== false;
+    updateMemStatus(d.model_loaded, d.model_loaded_id);
+    updateSettingsInline();
+  }catch(e){}
+}
+
+function updateMemStatus(loaded, id){
+  const el = document.getElementById('memStatus');
+  el.textContent = loaded ? `已加载${id ? '：' + id.split('/').pop() : ''}` : '未加载（下次翻译自动加载）';
+  el.style.color = loaded ? 'var(--green)' : 'var(--muted)';
+}
+
+async function saveSettings(){
+  const body = {
+    batch_size: parseInt(document.getElementById('batchSize').value) || 15,
+    context_size: parseInt(document.getElementById('contextSize').value) || 0,
+    temperature: parseFloat(document.getElementById('temperature').value),
+    max_tokens: parseInt(document.getElementById('maxTokens').value) || 2048,
+    keep_loaded: document.getElementById('keepLoaded').checked,
+  };
+  const d = await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(d.error){ alert(d.error); return; }
+  updateSettingsInline();
+  loadLogs();
+}
+
+async function unloadModel(){
+  await api('/api/model/unload',{method:'POST'});
+  updateMemStatus(false, null);
+  loadLogs();
+}
+
+async function switchModel(model){
+  const d = await api('/api/model/switch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model})});
+  if(d.error){ alert(d.error); return; }
+  document.getElementById('modelBadge').textContent = '翻译模型: ' + model;
+  updateMemStatus(false, null);
+  updateSettingsInline();
+  loadLogs();
+}
+
+async function pullModel(){
+  const repo = document.getElementById('repoInput').value.trim();
+  if(!repo){ alert('请填写模型仓库名，例如 mlx-community/Qwen2.5-14B-Instruct-4bit'); return; }
+  const btn = document.getElementById('pullBtn');
+  btn.disabled = true;
+  const d = await api('/api/model/pull',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({repo})});
+  btn.disabled = false;
+  if(d.error){ alert(d.error); return; }
+
+  const box = document.getElementById('dlBox');
+  box.style.display = 'block';
+  document.getElementById('dlName').textContent = d.name || repo;
+  document.getElementById('dlStat').textContent = '准备中…';
+  document.getElementById('dlFill').style.width = '0%';
+  document.getElementById('dlBar').classList.add('indet');
+  startDlPoll();
+  setTimeout(loadLogs, 600);
+}
+
+/* ---------- 目录浏览 ---------- */
+async function openBrowser(){
+  const start = watchDirs[0] || '';
+  await browseTo(start);
+  document.getElementById('browser').classList.add('open');
+}
+function closeBrowser(){
+  document.getElementById('browser').classList.remove('open');
+}
+async function browseTo(p){
+  const url = '/api/browse' + (p ? '?path=' + encodeURIComponent(p) : '');
+  const r = await api(url);
+  if(r.error){ alert(r.error); return; }
+  browseData = r;
+  document.getElementById('browserPath').textContent = r.path;
+  document.getElementById('upBtn').disabled = !r.parent;
+
+  // 当前目录的默认语种
+  const dl = r.dir_languages || {};
+  const curLang = dl[r.path] || '';
+  const sel = document.getElementById('dirLang');
+  let opts = LANGS.map(([v, n]) =>
+    `<option value="${v}" ${v === curLang ? 'selected' : ''}>${n}</option>`).join('');
+  if(curLang && !LANG_NAME[curLang]){
+    opts = `<option value="${esc(curLang)}" selected>${esc(curLang.toUpperCase())}</option>` + opts;
+  }
+  sel.innerHTML = opts;
+  document.getElementById('dirLangHint').textContent =
+    curLang ? '此目录下未单独设置的影片都按这个语种' : '未设置时按自动识别';
+
+  const watched = new Set(r.watched || []);
+  const list = r.dirs || [];
+  _dirItems = list;
+  document.getElementById('dirList').innerHTML = list.length
+    ? list.map((d, i)=>{
+        const meta = [d.videos ? d.videos + ' 个视频' : '', d.subdirs ? d.subdirs + ' 个子目录' : '']
+          .filter(Boolean).join(' · ');
+        return `<div class="diritem ${watched.has(d.path)?'is-watched':''}" onclick="browseAt(${i})">
+                  <span class="dname">${esc(d.name)}</span>
+                  <span class="dmeta">${esc(meta)}</span>
+                </div>`;
+      }).join('')
+    : '<div class="muted" style="padding:16px;text-align:center">没有子目录</div>';
+  document.getElementById('browserHint').textContent =
+    r.videos_here ? `当前目录有 ${r.videos_here} 个视频` : '当前目录没有视频文件';
+}
+function browseAt(i){
+  const d = _dirItems[i];
+  if(d) browseTo(d.path);
+}
+async function browseUp(){
+  if(browseData && browseData.parent) await browseTo(browseData.parent);
+}
+
+async function setDirLang(lang){
+  if(!browseData) return;
+  try{
+    await api('/api/lang',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({dir: browseData.path, language: lang})});
+    document.getElementById('dirLangHint').textContent =
+      lang ? '此目录下未单独设置的影片都按这个语种' : '未设置时按自动识别';
+    await loadVideos(true);      // 列表里的继承语种要同步刷新
+  }catch(e){
+    alert('设置失败：' + e.message);
+  }
+}
+async function pickCurrent(){
+  if(!browseData) return;
+  if(!browseData.videos_here){
+    if(!confirm('当前目录没有视频文件，仍要设为监视目录吗？')) return;
+  }
+  const d = await api('/api/dirs',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({watch_dirs:[browseData.path]})});
+  if(d.error){ alert(d.error); return; }
+  closeBrowser();
+  await refreshDirs();
+  await reloadAll();
+}
+
+document.getElementById('search').addEventListener('input', ()=>{ renderLimit = PAGE; render(false); });
+
+// 表头点击排序
+document.querySelectorAll('th.sortable').forEach(th => {
+  th.addEventListener('click', () => setSort(th.dataset.key));
+});
+
+(async function init(){
+  await loadHub();
+  await loadNetwork();
+  await refreshDirs();
+  await loadModels();
+  await loadSettings();
+  reloadAll();
+  pollDl();
+})();
+setInterval(()=>{ loadStats(); loadVideos(false); loadLogs(); }, 2000);
+setInterval(loadSettings_memOnly, 6000);
+// 下载进度独立轮询：不管下载是从界面还是别处触发的，界面都能看到
+setInterval(pollDl, 2500);
+
+async function loadSettings_memOnly(){
+  try{
+    const d = await api('/api/settings');
+    updateMemStatus(d.model_loaded, d.model_loaded_id);
+  }catch(e){}
+}
+</script>
+</body>
+</html>
